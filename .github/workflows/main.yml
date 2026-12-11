@@ -1,0 +1,26 @@
+name: Build OG-300X
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Versiones fijas: las etiquetas "-latest" cambian de compilador sin aviso
+          - { os: windows-2022, name: Windows, args: '-G "Visual Studio 17 2022" -A x64' }
+          - { os: macos-15, name: macOS, args: '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.15' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configurar
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release ${{ matrix.args }}
+      - name: Compilar
+        run: cmake --build build --config Release --parallel 3
+      - name: Empaquetar (macOS conserva permisos)
+        if: runner.os == 'macOS'
+        run: ditto -c -k build/OG300X_artefacts/Release OG-300X-macOS.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OG-300X-${{ matrix.name }}
+          path: ${{ runner.os == 'macOS' && 'OG-300X-macOS.zip' || 'build/OG300X_artefacts/Release/' }}
+          if-no-files-found: error
